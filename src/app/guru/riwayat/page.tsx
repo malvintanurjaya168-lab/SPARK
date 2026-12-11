@@ -9,9 +9,11 @@ import { Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { formatDateTime, formatDate } from '@/lib/utils';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 export default function RiwayatJurnalGuru() {
   const [logs, setLogs] = useState<any[]>([]);
+  const [requests, setRequests] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -19,7 +21,17 @@ export default function RiwayatJurnalGuru() {
 
   useEffect(() => {
     fetchLogs();
+    fetchRequests();
   }, []);
+
+  const fetchRequests = async () => {
+    try {
+      const res = await fetch('/api/point-requests?status=all&limit=100');
+      if (res.ok) setRequests(await res.json());
+    } catch (error) {
+      console.error('Gagal memuat pengajuan:', error);
+    }
+  };
 
   const fetchLogs = async () => {
     try {
@@ -142,6 +154,63 @@ export default function RiwayatJurnalGuru() {
     }
   ];
 
+  const getRequestStatusBadge = (status: string) => {
+    switch (status) {
+      case 'pending':
+        return <Badge variant="outline" className="bg-yellow-50 text-yellow-700 border-yellow-200">Pending</Badge>;
+      case 'approved':
+        return <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200">Disetujui</Badge>;
+      case 'rejected':
+        return <Badge variant="outline" className="bg-red-50 text-red-700 border-red-200">Ditolak</Badge>;
+      default:
+        return <Badge>{status}</Badge>;
+    }
+  };
+
+  const requestColumns = [
+    {
+      header: 'Tanggal',
+      cell: (row: any) => <span className="font-medium">{formatDate(row.created_at)}</span>
+    },
+    {
+      header: 'Siswa',
+      cell: (row: any) => (
+        <div className="flex flex-col">
+          <span className="font-medium">{row.student?.name}</span>
+          <span className="text-xs text-slate-500">{row.student?.nomor_induk} - {row.student?.kelas}</span>
+        </div>
+      )
+    },
+    {
+      header: 'Kategori',
+      cell: (row: any) => (
+        <div className="flex flex-col">
+          <span>{row.category?.name}</span>
+          <Badge variant="outline" className={row.points_value > 0 ? 'bg-green-50 text-green-700 border-green-200' : 'bg-red-50 text-red-700 border-red-200'}>
+            {row.points_value > 0 ? `+${row.points_value}` : row.points_value} Poin
+          </Badge>
+        </div>
+      )
+    },
+    {
+      header: 'Keterangan',
+      cell: (row: any) => <p className="text-sm text-slate-600 max-w-[200px] truncate" title={row.notes}>{row.notes || '-'}</p>
+    },
+    {
+      header: 'Status',
+      cell: (row: any) => (
+        <div className="flex flex-col gap-1">
+          {getRequestStatusBadge(row.status)}
+          {row.status === 'rejected' && row.rejection_reason && (
+            <span className="text-xs text-red-600 max-w-[200px] break-words" title={row.rejection_reason}>
+              {row.rejection_reason}
+            </span>
+          )}
+        </div>
+      )
+    },
+  ];
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
@@ -152,18 +221,46 @@ export default function RiwayatJurnalGuru() {
       </div>
 
       <Card className="shadow-sm">
-        <CardContent className="pt-6">
-          {loading ? (
-            <p className="text-center py-4 text-slate-500">Memuat data...</p>
-          ) : (
-            <DataTable 
-              columns={columns} 
-              data={logs} 
-              pageSize={10} 
-              emptyMessage="Belum ada riwayat catatan poin."
-            />
-          )}
-        </CardContent>
+        <Tabs defaultValue="logs">
+          <CardHeader className="pb-0 border-b">
+            <TabsList className="bg-transparent space-x-4">
+              <TabsTrigger
+                value="logs"
+                className="data-[state=active]:border-b-2 data-[state=active]:border-[#1B2A4A] data-[state=active]:shadow-none rounded-none px-4 pb-3"
+              >
+                Catatan Disetujui
+              </TabsTrigger>
+              <TabsTrigger
+                value="requests"
+                className="data-[state=active]:border-b-2 data-[state=active]:border-[#1B2A4A] data-[state=active]:shadow-none rounded-none px-4 pb-3"
+              >
+                Pengajuan Saya
+              </TabsTrigger>
+            </TabsList>
+          </CardHeader>
+          <CardContent className="pt-6">
+            <TabsContent value="logs">
+              {loading ? (
+                <p className="text-center py-4 text-slate-500">Memuat data...</p>
+              ) : (
+                <DataTable 
+                  columns={columns} 
+                  data={logs} 
+                  pageSize={10} 
+                  emptyMessage="Belum ada riwayat catatan poin."
+                />
+              )}
+            </TabsContent>
+            <TabsContent value="requests">
+              <DataTable
+                columns={requestColumns}
+                data={requests}
+                pageSize={10}
+                emptyMessage="Belum ada pengajuan poin."
+              />
+            </TabsContent>
+          </CardContent>
+        </Tabs>
       </Card>
 
       {/* Delete Confirmation Dialog */}

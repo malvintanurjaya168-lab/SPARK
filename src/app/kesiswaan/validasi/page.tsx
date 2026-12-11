@@ -176,6 +176,18 @@ export default function ValidasiPoin() {
       )
     },
     { 
+      header: 'Alasan Penolakan', 
+      cell: (row: any) => (
+        row.status === 'rejected' && row.rejection_reason ? (
+          <p className="text-sm text-red-700 bg-red-50 border border-red-100 rounded px-2 py-1 max-w-[220px] break-words" title={row.rejection_reason}>
+            {row.rejection_reason}
+          </p>
+        ) : (
+          <span className="text-sm text-slate-400">-</span>
+        )
+      )
+    },
+    { 
       header: 'Status', 
       cell: (row: any) => getStatusBadge(row.status)
     },

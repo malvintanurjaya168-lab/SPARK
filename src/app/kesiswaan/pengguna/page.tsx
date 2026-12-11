@@ -111,7 +111,15 @@ export default function ManajemenPengguna() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    
+
+    // Client-side required-field validation (server validates again)
+    const trimmedInduk = formData.nomor_induk.trim();
+    const trimmedName = formData.name.trim();
+    if (!trimmedInduk || !trimmedName || !formData.role) {
+      toast.error('Nomor Induk, Nama, dan Role wajib diisi');
+      return;
+    }
+
     // Validate password if provided
     if (formData.password) {
       const passwordValidation = validatePassword(formData.password);

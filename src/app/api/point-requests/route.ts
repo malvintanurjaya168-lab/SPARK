@@ -15,12 +15,12 @@ export async function GET(request: Request) {
     const status = searchParams.get('status') || 'pending';
     const limit = parseInt(searchParams.get('limit') || '50');
 
-    // Only Kesiswaan can view all requests
-    if (session.role !== ROLES.KESISWAAN) {
+    // Kesiswaan can view all requests; Guru can only view their own submissions
+    if (session.role !== ROLES.KESISWAAN && session.role !== ROLES.GURU) {
       return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
     }
 
-    const { data, error } = await supabase
+    let query = supabase
       .from('point_requests')
       .select(`
         id,
@@ -36,8 +36,17 @@ export async function GET(request: Request) {
         semester:semester_id(id, name),
         recorder:recorder_id(id, name, role),
         approved_by:approved_by(id, name)
-      `)
-      .eq('status', status)
+      `);
+
+    // Guru is restricted to requests they submitted themselves
+    if (session.role === ROLES.GURU) {
+      query = query.eq('recorder_id', session.id);
+    }
+    if (status !== 'all') {
+      query = query.eq('status', status);
+    }
+
+    const { data, error } = await query
       .order('created_at', { ascending: false })
       .limit(limit);
 

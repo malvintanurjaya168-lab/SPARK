@@ -49,6 +49,15 @@ type Student = {
 type AttendanceRecord = {
   student_id: number;
   status: AttendanceStatus;
+  attendance_date?: string;
+  student?: { id: number; name: string; nomor_induk: string };
+};
+
+type HistoryRecord = {
+  id: number;
+  attendance_date: string;
+  status: AttendanceStatus;
+  student?: { id: number; name: string; nomor_induk: string };
 };
 
 function todayString() {
@@ -65,6 +74,9 @@ export default function AbsensiPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
+  const [historyMonth, setHistoryMonth] = useState(() => todayString().slice(0, 7));
+  const [historyRecords, setHistoryRecords] = useState<HistoryRecord[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -125,6 +137,42 @@ export default function AbsensiPage() {
       cancelled = true;
     };
   }, [teacherInfo?.wali_kelas, date, refreshKey]);
+
+  // Fetch attendance history for the selected month
+  useEffect(() => {
+    const waliKelas = teacherInfo?.wali_kelas;
+    if (!waliKelas || !historyMonth) return;
+    let cancelled = false;
+
+    const [year, month] = historyMonth.split('-').map(Number);
+    const lastDay = new Date(year, month, 0).getDate();
+    const startDate = `${historyMonth}-01`;
+    const endDate = `${historyMonth}-${String(lastDay).padStart(2, '0')}`;
+
+    (async () => {
+      setHistoryLoading(true);
+      try {
+        const res = await fetch(
+          `/api/attendance?class_name=${encodeURIComponent(waliKelas)}&start_date=${startDate}&end_date=${endDate}&t=${Date.now()}`,
+          { cache: 'no-store' }
+        );
+        if (res.ok && !cancelled) {
+          const data: HistoryRecord[] = await res.json();
+          data.sort((a, b) => b.attendance_date.localeCompare(a.attendance_date));
+          setHistoryRecords(data);
+        }
+      } catch (error) {
+        console.error(error);
+        if (!cancelled) toast.error('Gagal memuat riwayat absensi');
+      } finally {
+        if (!cancelled) setHistoryLoading(false);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [teacherInfo?.wali_kelas, historyMonth, refreshKey]);
 
   const handleSave = async () => {
     if (!teacherInfo?.wali_kelas || students.length === 0) return;
@@ -296,6 +344,67 @@ export default function AbsensiPage() {
                 </Button>
               </div>
             </>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card className="shadow-sm">
+        <CardHeader className="pb-4 border-b bg-slate-50/50">
+          <div className="flex flex-col sm:flex-row sm:items-end gap-4 justify-between">
+            <div>
+              <h2 className="text-lg font-semibold text-[#1B2A4A]">Riwayat Absensi</h2>
+              <p className="text-sm text-slate-500">Catatan kehadiran kelas {teacherInfo?.wali_kelas}</p>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="history-month">Bulan</Label>
+              <Input
+                id="history-month"
+                type="month"
+                value={historyMonth}
+                onChange={(e) => setHistoryMonth(e.target.value)}
+                className="w-full sm:w-44 bg-white"
+              />
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent className="pt-6">
+          {historyLoading ? (
+            <div className="text-center py-8 text-slate-500">Memuat riwayat...</div>
+          ) : historyRecords.length === 0 ? (
+            <div className="text-center py-8 text-slate-500 flex flex-col items-center">
+              <Info className="h-8 w-8 text-slate-300 mb-2" />
+              <p>Belum ada data absensi untuk bulan ini.</p>
+            </div>
+          ) : (
+            <div className="rounded-md border overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="w-12">No</TableHead>
+                    <TableHead>Tanggal</TableHead>
+                    <TableHead>Nomor Induk</TableHead>
+                    <TableHead>Nama Siswa</TableHead>
+                    <TableHead className="w-40">Status</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {historyRecords.map((record, index) => {
+                    const opt = STATUS_OPTIONS.find((o) => o.value === record.status);
+                    return (
+                      <TableRow key={record.id}>
+                        <TableCell className="text-slate-500">{index + 1}</TableCell>
+                        <TableCell>{record.attendance_date}</TableCell>
+                        <TableCell>{record.student?.nomor_induk || '-'}</TableCell>
+                        <TableCell className="font-medium">{record.student?.name || '-'}</TableCell>
+                        <TableCell>
+                          <span className={opt?.color || 'text-slate-600'}>{opt?.label || record.status}</span>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+            </div>
           )}
         </CardContent>
       </Card>

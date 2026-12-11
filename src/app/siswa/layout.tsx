@@ -5,7 +5,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
-import { Home, History, LogOut, User, CalendarCheck } from 'lucide-react';
+import { Home, History, LogOut, User, CalendarCheck, Sparkles } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { CriticalPointAlert, CRITICAL_ALERT_STORAGE_KEY } from '@/components/critical-point-alert';
 
@@ -13,6 +13,7 @@ const navItems = [
   { name: 'Beranda', href: '/siswa', icon: Home },
   { name: 'Riwayat', href: '/siswa/riwayat', icon: History },
   { name: 'Kehadiran', href: '/siswa/kehadiran', icon: CalendarCheck },
+  { name: 'Poin & Reward', href: '/siswa/poin', icon: Sparkles },
   { name: 'Profil', href: '/siswa/profil', icon: User },
 ];
 

@@ -69,16 +69,23 @@ export async function POST(request: Request) {
     const body = await request.json();
     const { nomor_induk, name, role, kelas, angkatan, password, initial_points, wali_kelas } = body;
 
-    if (!nomor_induk || !name || !role) {
-      return NextResponse.json({ message: 'Data wajib belum lengkap' }, { status: 400 });
+    const trimmedInduk = typeof nomor_induk === 'string' ? nomor_induk.trim() : '';
+    const trimmedName = typeof name === 'string' ? name.trim() : '';
+    const validRoles = [ROLES.SISWA, ROLES.GURU, ROLES.KESISWAAN, ROLES.ADMIN_PEMBINA_ASRAMA];
+
+    if (!trimmedInduk || !trimmedName || !validRoles.includes(role)) {
+      return NextResponse.json(
+        { message: 'Nomor Induk, Nama, dan Role wajib diisi dengan benar' },
+        { status: 400 }
+      );
     }
 
     // Hash password if provided, otherwise null
     const hashedPassword = password ? await hashPassword(password) : null;
 
     const insertData: any = { 
-      nomor_induk, 
-      name, 
+      nomor_induk: trimmedInduk, 
+      name: trimmedName, 
       role, 
       kelas: kelas || null, 
       angkatan: angkatan || null, 
@@ -132,11 +139,17 @@ export async function PUT(request: Request) {
     const body = await request.json();
     const { id, name, role, kelas, angkatan, password, initial_points, wali_kelas } = body;
 
-    if (!id || !name || !role) {
-      return NextResponse.json({ message: 'Data wajib belum lengkap' }, { status: 400 });
+    const trimmedName = typeof name === 'string' ? name.trim() : '';
+    const validRoles = [ROLES.SISWA, ROLES.GURU, ROLES.KESISWAAN, ROLES.ADMIN_PEMBINA_ASRAMA];
+
+    if (!id || !trimmedName || !validRoles.includes(role)) {
+      return NextResponse.json(
+        { message: 'Nama dan Role wajib diisi dengan benar' },
+        { status: 400 }
+      );
     }
 
-    const updateData: any = { name, role, kelas: kelas || null, angkatan: angkatan || null };
+    const updateData: any = { name: trimmedName, role, kelas: kelas || null, angkatan: angkatan || null };
     
     if (password) {
       updateData.password = await hashPassword(password);
