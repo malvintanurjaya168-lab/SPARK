@@ -115,9 +115,23 @@ export default function ManajemenPengguna() {
     // Client-side required-field validation (server validates again)
     const trimmedInduk = formData.nomor_induk.trim();
     const trimmedName = formData.name.trim();
+    const trimmedKelas = formData.kelas.trim();
+    const trimmedAngkatan = formData.angkatan.trim();
     if (!trimmedInduk || !trimmedName || !formData.role) {
       toast.error('Nomor Induk, Nama, dan Role wajib diisi');
       return;
+    }
+
+    // Role-specific required fields
+    if (formData.role === 'siswa') {
+      if (!trimmedKelas) {
+        toast.error('Kelas wajib diisi untuk siswa');
+        return;
+      }
+      if (!trimmedAngkatan) {
+        toast.error('Angkatan wajib diisi untuk siswa');
+        return;
+      }
     }
 
     // Validate password if provided
@@ -128,10 +142,17 @@ export default function ManajemenPengguna() {
         return;
       }
     }
-    
+
     try {
       const method = isEdit ? 'PUT' : 'POST';
-      const body = isEdit ? { id: selectedUser.id, ...formData } : formData;
+      const payload = {
+        ...formData,
+        nomor_induk: trimmedInduk,
+        name: trimmedName,
+        kelas: trimmedKelas,
+        angkatan: trimmedAngkatan,
+      };
+      const body = isEdit ? { id: selectedUser.id, ...payload } : payload;
       
       const res = await fetch('/api/users', {
         method,

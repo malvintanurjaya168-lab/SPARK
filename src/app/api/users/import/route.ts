@@ -18,13 +18,23 @@ export async function POST(request: Request) {
       return NextResponse.json({ message: 'Data import kosong atau format tidak valid' }, { status: 400 });
     }
 
-    // Format data for insert
+    const failed: any[] = [];
+
+    // Format data for insert, validating required fields per role.
+    // Invalid rows are reported in `failed` instead of being inserted.
     const usersToInsert = body.map((user: any) => {
       const role = user.role?.toLowerCase() || 'siswa';
-      
+      const nomorInduk = user.nomor_induk?.toString()?.trim();
+      const name = typeof user.name === 'string' ? user.name.trim() : user.name;
+      let invalidReason: string | null = null;
+
+      if (!nomorInduk || !name) {
+        invalidReason = 'Nomor Induk dan Nama wajib diisi';
+      }
+
       const baseData: any = {
-        nomor_induk: user.nomor_induk?.toString(),
-        name: user.name,
+        nomor_induk: nomorInduk,
+        name,
         role: role,
         password: null, // Password null for first-time setup
       };
@@ -37,25 +47,47 @@ export async function POST(request: Request) {
       } else {
         // Default to siswa
         baseData.role = ROLES.SISWA;
-        baseData.kelas = user.kelas?.toString() || null;
-        baseData.angkatan = user.angkatan?.toString() || null;
+        const kelas = user.kelas?.toString()?.trim() || '';
+        const angkatan = user.angkatan?.toString()?.trim() || '';
+        if (!invalidReason) {
+          if (!kelas && !angkatan) invalidReason = 'Kelas dan Angkatan wajib diisi';
+          else if (!kelas) invalidReason = 'Kelas wajib diisi';
+          else if (!angkatan) invalidReason = 'Angkatan wajib diisi';
+        }
+        baseData.kelas = kelas || null;
+        baseData.angkatan = angkatan || null;
       }
 
-      return baseData;
-    }).filter(u => u.nomor_induk && u.name); // Basic validation
+      return { data: baseData, invalidReason };
+    });
 
-    console.log('Valid users to insert:', usersToInsert.length);
+    const validUsers = usersToInsert.filter((u) => {
+      if (u.invalidReason) {
+        failed.push({
+          nomor_induk: u.data.nomor_induk,
+          name: u.data.name,
+          reason: u.invalidReason,
+        });
+        return false;
+      }
+      return true;
+    }).map((u) => u.data);
 
-    if (usersToInsert.length === 0) {
-      return NextResponse.json({ message: 'Tidak ada data valid untuk diimport' }, { status: 400 });
+    console.log('Valid users to insert:', validUsers.length);
+
+    if (validUsers.length === 0) {
+      return NextResponse.json({
+        success: 0,
+        failed,
+        message: 'Tidak ada data valid untuk diimport'
+      }, { status: 400 });
     }
 
-    const failed: any[] = [];
     let successCount = 0;
 
     // Insert users one by one to handle duplicates gracefully
     // Alternatively we could use upsert or batch insert, but this gives better error reporting per row
-    for (const user of usersToInsert) {
+    for (const user of validUsers) {
       console.log('Inserting user:', user.nomor_induk, user.name);
       const { error } = await supabase
         .from('users')

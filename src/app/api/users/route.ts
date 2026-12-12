@@ -71,6 +71,8 @@ export async function POST(request: Request) {
 
     const trimmedInduk = typeof nomor_induk === 'string' ? nomor_induk.trim() : '';
     const trimmedName = typeof name === 'string' ? name.trim() : '';
+    const trimmedKelas = typeof kelas === 'string' ? kelas.trim() : '';
+    const trimmedAngkatan = typeof angkatan === 'string' ? angkatan.trim() : '';
     const validRoles = [ROLES.SISWA, ROLES.GURU, ROLES.KESISWAAN, ROLES.ADMIN_PEMBINA_ASRAMA];
 
     if (!trimmedInduk || !trimmedName || !validRoles.includes(role)) {
@@ -80,21 +82,41 @@ export async function POST(request: Request) {
       );
     }
 
+    // Student-specific required fields
+    if (role === ROLES.SISWA) {
+      if (!trimmedKelas) {
+        return NextResponse.json({ message: 'Kelas wajib diisi untuk siswa' }, { status: 400 });
+      }
+      if (!trimmedAngkatan) {
+        return NextResponse.json({ message: 'Angkatan wajib diisi untuk siswa' }, { status: 400 });
+      }
+    }
+
+    // initial_points must be a non-negative integer; default 100
+    let parsedInitialPoints = 100;
+    if (initial_points !== undefined && initial_points !== null && initial_points !== '') {
+      const n = Number(initial_points);
+      if (!Number.isInteger(n) || n < 0) {
+        return NextResponse.json({ message: 'Poin awal harus bilangan bulat tidak negatif' }, { status: 400 });
+      }
+      parsedInitialPoints = n;
+    }
+
     // Hash password if provided, otherwise null
     const hashedPassword = password ? await hashPassword(password) : null;
 
-    const insertData: any = { 
-      nomor_induk: trimmedInduk, 
-      name: trimmedName, 
-      role, 
-      kelas: kelas || null, 
-      angkatan: angkatan || null, 
-      password: hashedPassword 
+    const insertData: any = {
+      nomor_induk: trimmedInduk,
+      name: trimmedName,
+      role,
+      kelas: role === ROLES.SISWA ? trimmedKelas : (kelas || null),
+      angkatan: role === ROLES.SISWA ? trimmedAngkatan : (angkatan || null),
+      password: hashedPassword
     };
 
-    // Add initial_points if provided and role is siswa
-    if (role === ROLES.SISWA && initial_points !== undefined) {
-      insertData.initial_points = initial_points;
+    // Add initial_points for siswa (always a valid number, default 100)
+    if (role === ROLES.SISWA) {
+      insertData.initial_points = parsedInitialPoints;
     }
 
     // Add wali_kelas if provided and role is guru
@@ -140,6 +162,8 @@ export async function PUT(request: Request) {
     const { id, name, role, kelas, angkatan, password, initial_points, wali_kelas } = body;
 
     const trimmedName = typeof name === 'string' ? name.trim() : '';
+    const trimmedKelas = typeof kelas === 'string' ? kelas.trim() : '';
+    const trimmedAngkatan = typeof angkatan === 'string' ? angkatan.trim() : '';
     const validRoles = [ROLES.SISWA, ROLES.GURU, ROLES.KESISWAAN, ROLES.ADMIN_PEMBINA_ASRAMA];
 
     if (!id || !trimmedName || !validRoles.includes(role)) {
@@ -149,15 +173,38 @@ export async function PUT(request: Request) {
       );
     }
 
-    const updateData: any = { name: trimmedName, role, kelas: kelas || null, angkatan: angkatan || null };
-    
+    // Student-specific required fields (same rules as create)
+    if (role === ROLES.SISWA) {
+      if (!trimmedKelas) {
+        return NextResponse.json({ message: 'Kelas wajib diisi untuk siswa' }, { status: 400 });
+      }
+      if (!trimmedAngkatan) {
+        return NextResponse.json({ message: 'Angkatan wajib diisi untuk siswa' }, { status: 400 });
+      }
+    }
+
+    // initial_points, when supplied, must be a non-negative integer
+    if (initial_points !== undefined && initial_points !== null && initial_points !== '') {
+      const n = Number(initial_points);
+      if (!Number.isInteger(n) || n < 0) {
+        return NextResponse.json({ message: 'Poin awal harus bilangan bulat tidak negatif' }, { status: 400 });
+      }
+    }
+
+    const updateData: any = {
+      name: trimmedName,
+      role,
+      kelas: role === ROLES.SISWA ? trimmedKelas : (kelas || null),
+      angkatan: role === ROLES.SISWA ? trimmedAngkatan : (angkatan || null)
+    };
+
     if (password) {
       updateData.password = await hashPassword(password);
     }
 
     // Add initial_points if provided and role is siswa
-    if (role === ROLES.SISWA && initial_points !== undefined) {
-      updateData.initial_points = initial_points;
+    if (role === ROLES.SISWA && initial_points !== undefined && initial_points !== null && initial_points !== '') {
+      updateData.initial_points = Number(initial_points);
     }
 
     // Add wali_kelas if provided and role is guru

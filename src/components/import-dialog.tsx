@@ -159,6 +159,16 @@ export function ImportDialog({ open, onOpenChange, onSuccess }: ImportDialogProp
       }
       
       toast.success(data.message || 'Import berhasil')
+      if (Array.isArray(data.failed) && data.failed.length > 0) {
+        const details = data.failed
+          .slice(0, 5)
+          .map((f: { nomor_induk?: string; name?: string; reason?: string }) => `${f.nomor_induk || '-'} (${f.name || '-'}): ${f.reason}`)
+          .join('; ');
+        toast.error(
+          `${data.failed.length} baris tidak diimport — ${details}${data.failed.length > 5 ? ' …' : ''}`,
+          { duration: 8000 }
+        )
+      }
       onSuccess()
       onOpenChange(false)
     } catch (err: any) {
@@ -177,7 +187,7 @@ export function ImportDialog({ open, onOpenChange, onSuccess }: ImportDialogProp
           <DialogDescription>
             Unggah file Excel (.xlsx) atau CSV. 
             <br/><br/>
-            <strong>Untuk Siswa:</strong> Kolom yang dibutuhkan: <strong>Nomor Induk</strong> dan <strong>Nama</strong>. Opsional: <strong>Kelas</strong> dan <strong>Angkatan</strong>.
+            <strong>Untuk Siswa:</strong> Kolom yang dibutuhkan: <strong>Nomor Induk</strong>, <strong>Nama</strong>, <strong>Kelas</strong>, dan <strong>Angkatan</strong>.
             <br/><br/>
             <strong>Untuk Guru/Pembina:</strong> Kolom yang dibutuhkan: <strong>Nomor Induk</strong>, <strong>Nama</strong>, dan <strong>Role</strong> (isi dengan "guru"). Opsional: <strong>Wali Kelas</strong> (isi dengan nama kelas atau "-" jika tidak merangkap).
           </DialogDescription>
